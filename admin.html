@@ -125,6 +125,19 @@ select{min-height:44px;border:1px solid var(--linea);border-radius:10px;padding:
 .info-plan{color:var(--suave);font-size:14px;margin:12px 0 0}
 .header-logo{height:32px;max-width:90px;object-fit:contain;border-radius:6px;background:#fff1}
 @media(max-width:700px){.cfg-apariencia,.cfg-grilla{grid-template-columns:minmax(0,1fr)}}
+.ayuda{font-size:14px;color:var(--suave);margin:-4px 0 12px}
+.ayuda code{background:var(--bg);border-radius:4px;padding:0 4px}
+.margenes{margin-top:14px;border:1px solid var(--linea);border-radius:12px;overflow:hidden}
+.margen-cab,.margen-fila{display:grid;grid-template-columns:minmax(0,1fr) 120px minmax(0,1.2fr);gap:10px;align-items:center;padding:6px 12px}
+.margen-cab{background:var(--bg);font-size:12.5px;color:var(--suave);font-weight:600}
+.margen-fila{border-top:1px solid var(--linea);font-size:14px;font-weight:600}
+.margen-fila input{padding:8px 10px;min-height:40px;font-weight:400}
+.margen-fila .ejemplo{font-weight:400;color:var(--suave);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+input.invalido{border-color:var(--err);box-shadow:0 0 0 1px var(--err) inset}
+.recalcular{display:flex;flex-direction:column;gap:6px;margin-top:14px}
+.recalcular button{align-self:flex-start}
+.recalcular small{color:var(--suave);font-size:12.5px}
+@media(max-width:480px){.margen-cab,.margen-fila{grid-template-columns:minmax(0,1fr) 96px}.margen-cab span:last-child,.margen-fila .ejemplo{grid-column:1/-1}.margen-cab span:last-child{display:none}.margen-fila .ejemplo{margin-top:-4px}}
 .vacio{text-align:center;color:var(--suave);padding:40px 10px}
 .oculto{display:none!important}
 .toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 16px;border-radius:10px;font-size:14px;z-index:20}
@@ -256,12 +269,17 @@ select{min-height:44px;border:1px solid var(--linea);border-radius:10px;padding:
         </div>
 
         <div class="cfg-bloque">
-          <h3>Precios</h3>
+          <h3>Precios y ganancia</h3>
+          <p class="ayuda">Escribí un <b>monto</b> (ej. <code>80</code> suma 80 al costo) o un <b>porcentaje</b> (ej. <code>30%</code> suma el 30% del costo). El porcentaje sirve para categorías con precios muy distintos, como Consolas o Accesorios.</p>
           <div class="cfg-grilla">
+            <label class="campo">Ganancia general *<input name="MARGEN_USD" inputmode="decimal" placeholder="80 o 30%"><small>Para las categorías que dejes vacías</small></label>
             <label class="campo">Moneda que se muestra<input name="MONEDA" maxlength="6" placeholder="US$"></label>
-            <label class="campo">Ganancia general<input name="MARGEN_USD" inputmode="decimal"><small>Se suma al precio del proveedor</small></label>
-            <label class="campo">Ganancia en notebooks<input name="MARGEN_NOTEBOOKS" inputmode="decimal"><small>Computadoras Windows / Chromebook</small></label>
             <label class="campo">Redondear hacia arriba de a<input name="REDONDEO" inputmode="numeric"><small>1 = al entero, 5 = de a 5, 10 = de a 10</small></label>
+          </div>
+          <div class="margenes" id="margenes"></div>
+          <div class="recalcular">
+            <button type="button" class="btn-sec" id="btn-recalcular">Aplicar ganancias a todo el stock</button>
+            <small>Los precios se recalculan solos con cada listado nuevo. Este botón los actualiza ya, con las ganancias guardadas (pisa los precios que hayas cambiado a mano).</small>
           </div>
         </div>
 
@@ -352,8 +370,8 @@ select{min-height:44px;border:1px solid var(--linea);border-radius:10px;padding:
     aplicarMarcaAlPanel(configTienda);
     $('login').classList.add('oculto');
     $('app').classList.remove('oculto');
-    mensaje('¡Hola! Pegá el listado del proveedor tal cual te llegó: celulares, Mac, notebooks, iPad, relojes, audio, consolas o accesorios. Se separan solos por categoría. Te pregunto si son nuevos o usados, lo leo dos veces para verificarlo y te muestro qué cambia antes de cargar.\n\nPrecio de venta = precio del listado + ' + formatoUsd(configTienda.MARGEN_USD) +
-      (configTienda.MARGEN_NOTEBOOKS ? ' (notebooks + ' + formatoUsd(configTienda.MARGEN_NOTEBOOKS) + ')' : '') + ', redondeado hacia arriba. Los márgenes, colores y datos del negocio se cambian en Configuración.', 'bot');
+    mensaje('¡Hola! Pegá el listado del proveedor tal cual te llegó: celulares, Mac, notebooks, iPad, relojes, audio, consolas o accesorios. Se separan solos por categoría. Te pregunto si son nuevos o usados, lo leo dos veces para verificarlo y te muestro qué cambia antes de cargar.\n\nPrecio de venta = precio del listado + la ganancia de cada categoría (general: ' + textoMargen(configTienda.MARGEN_USD) +
+      '), redondeado hacia arriba. Las ganancias, colores y datos del negocio se cambian en Configuración.', 'bot');
   }
 
   $('form-login').addEventListener('submit', async e => {
@@ -398,8 +416,55 @@ select{min-height:44px;border:1px solid var(--linea);border-radius:10px;padding:
     ['Negro y dorado', '#c9a24b', '#0a0a0a'], ['Azul noche', '#4cc2ff', '#0b1324'], ['Blanco y azul', '#1f5fd1', '#f6f7f9'],
     ['Blanco y negro', '#111111', '#ffffff'], ['Rosa', '#d63f7a', '#fff6f9'], ['Verde', '#1f8a5b', '#f3f8f5'], ['Bordó', '#e0b354', '#2a0d14']
   ];
+  const CATEGORIAS_MARGEN = ['iPhone', 'Android', 'iPad', 'Tablets', 'Mac', 'Notebooks', 'Relojes', 'Audio', 'Consolas', 'Accesorios', 'Otros'];
+  const claveMargen = c => 'MARGEN_' + c.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase();
+  const EJEMPLOS_COSTO = { iPhone: 600, Android: 300, iPad: 500, Tablets: 200, Mac: 1200, Notebooks: 700, Relojes: 300, Audio: 130, Consolas: 500, Accesorios: 20, Otros: 100 };
+  $('margenes').innerHTML = '<div class="margen-cab"><span>Categoría</span><span>Ganancia</span><span>Ejemplo</span></div>' +
+    CATEGORIAS_MARGEN.map(c => '<label class="margen-fila"><span>' + c + '</span><input name="' + claveMargen(c) + '" inputmode="decimal" placeholder="= general" aria-label="Ganancia para ' + c + '">' +
+      '<span class="ejemplo" data-ej="' + c + '"></span></label>').join('');
   const CAMPOS_CONFIG = ['NOMBRE_TIENDA', 'SUBTITULO', 'WHATSAPP', 'INSTAGRAM', 'FACEBOOK', 'TIKTOK', 'EMAIL', 'DIRECCION', 'HORARIO', 'AVISO',
-    'COLOR_PRINCIPAL', 'COLOR_FONDO', 'MONEDA', 'MARGEN_USD', 'MARGEN_NOTEBOOKS', 'REDONDEO'];
+    'COLOR_PRINCIPAL', 'COLOR_FONDO', 'MONEDA', 'MARGEN_USD', 'REDONDEO'].concat(CATEGORIAS_MARGEN.map(claveMargen));
+
+  /** Misma cuenta que el servidor: monto fijo o porcentaje, redondeado hacia arriba. */
+  function leerMargen(v) {
+    const t = String(v === null || v === undefined ? '' : v).trim().replace(',', '.').replace(/\s/g, '');
+    if (t === '') return '';
+    const pct = t.match(/^(\d+(?:\.\d+)?)%$/);
+    if (pct) return Number(pct[1]) + '%';
+    const n = Number(t.replace(/^(us\$|u\$s|usd|\$)/i, ''));
+    return isFinite(n) && n >= 0 ? n : null;
+  }
+  function precioConMargen(costo, margen, redondeo) {
+    const suma = typeof margen === 'string' ? costo * parseFloat(margen) / 100 : Number(margen) || 0;
+    const paso = Number(redondeo) > 0 ? Number(redondeo) : 1;
+    return Math.ceil(Math.round((costo + suma) * 100) / 100 / paso - 1e-9) * paso;
+  }
+  function textoMargen(m) {
+    const v = leerMargen(m);
+    return typeof v === 'string' ? v : formatoUsd(v || 0);
+  }
+  function actualizarEjemplos() {
+    const general = leerMargen(formConfig.MARGEN_USD.value);
+    MONEDA = formConfig.MONEDA.value || 'US$';
+    document.querySelectorAll('#margenes .ejemplo').forEach(el => {
+      const c = el.dataset.ej;
+      const input = formConfig[claveMargen(c)];
+      const propio = leerMargen(input.value);
+      input.classList.toggle('invalido', propio === null);
+      const m = propio === '' || propio === null ? general : propio;
+      el.textContent = m === null || m === '' ? '—' : formatoUsd(EJEMPLOS_COSTO[c]) + ' → ' + formatoUsd(precioConMargen(EJEMPLOS_COSTO[c], m, formConfig.REDONDEO.value));
+    });
+    formConfig.MARGEN_USD.classList.toggle('invalido', general === null || general === '');
+  }
+  $('btn-recalcular').addEventListener('click', async () => {
+    if ($('estado-config').classList.contains('pendiente')) { avisar('Primero guardá los cambios'); return; }
+    $('btn-recalcular').disabled = true;
+    try {
+      const r = await llamarScript({ accion: 'recalcularPrecios', clave: clave });
+      avisar(r.cambiados ? 'Listo: se actualizaron ' + r.cambiados + ' precios' : 'Los precios ya estaban al día');
+    } catch (err) { avisar('No se pudo: ' + err.message); }
+    $('btn-recalcular').disabled = false;
+  });
   const formConfig = $('form-config');
   let configCargada = false;
 
@@ -459,7 +524,7 @@ select{min-height:44px;border:1px solid var(--linea);border-radius:10px;padding:
     $('estado-config').textContent = 'Cambios sin guardar';
     $('estado-config').className = 'pendiente';
   }
-  formConfig.addEventListener('input', e => { if (e.target.type !== 'file') { marcarPendiente(); actualizarVistaPrevia(); } });
+  formConfig.addEventListener('input', e => { if (e.target.type !== 'file') { marcarPendiente(); actualizarVistaPrevia(); actualizarEjemplos(); } });
 
   function mostrarLogo(url) {
     const ok = /^https:\/\//.test(url || '');
@@ -477,6 +542,7 @@ select{min-height:44px;border:1px solid var(--linea);border-radius:10px;padding:
     $('cfg-principal-picker').value = c.COLOR_PRINCIPAL || '#c9a24b';
     $('cfg-fondo-picker').value = c.COLOR_FONDO || '#0a0a0a';
     mostrarLogo(c.LOGO_URL);
+    actualizarEjemplos();
     $('estado-config').textContent = '';
     $('estado-config').className = '';
     $('info-plan').textContent = datosNegocio.vence ? 'Tu plan está activo hasta el ' + datosNegocio.vence.split('-').reverse().join('/') + '.' : '';
@@ -494,6 +560,8 @@ select{min-height:44px;border:1px solid var(--linea);border-radius:10px;padding:
   formConfig.addEventListener('submit', async e => {
     e.preventDefault();
     if (!formConfig.NOMBRE_TIENDA.value.trim()) { avisar('Completá el nombre del negocio'); formConfig.NOMBRE_TIENDA.focus(); return; }
+    const malo = formConfig.querySelector('input.invalido');
+    if (malo) { avisar('Revisá la ganancia marcada en rojo: tiene que ser un monto (80) o un porcentaje (30%)'); malo.focus(); return; }
     const cambios = {};
     CAMPOS_CONFIG.forEach(k => { cambios[k] = formConfig[k].value; });
     cambios.TIPOGRAFIA = tiendaDelFormulario().tipografia;
